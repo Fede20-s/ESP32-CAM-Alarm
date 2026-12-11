@@ -14,11 +14,22 @@ voz, que se descarga a la microSD y se reproduce por un parlante con un DFPlayer
 |                   | GPIO 14 (RX) ← TX del DFPlayer                              |
 | Parlante          | SPK1 / SPK2 del DFPlayer                                    |
 | microSD (ESP32)   | Ranura de la ESP32-CAM: guarda el audio en `/01/001.mp3`    |
+| ESP32-CAM-MB      | Programadora USB (CH340): 5 V, UART0 y reset automático     |
+
+El conjunto se alimenta por el USB de la ESP32-CAM-MB, que también se usa para grabar
+el firmware y ver la consola. El DFPlayer toma 5 V de la misma línea: usar un cargador
+o puerto de al menos 2 A.
+
+![Diagrama en bloques](docs/diagramas/fig_bloques.svg)
+
+![Esquemático de conexiones](docs/diagramas/fig_esquematico.svg)
 
 Los pines se cambian en [`src/Configuracion/Pines.h`](src/Configuracion/Pines.h) y
 los tiempos, volumen y rutas en [`src/Configuracion/Parametros.h`](src/Configuracion/Parametros.h).
 
 ## Arquitectura en capas
+
+![Arquitectura en capas](docs/diagramas/fig_capas.svg)
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -60,6 +71,22 @@ Para comprobar que se respetan las capas:
 python3 scripts/verificar_capas.py
 ```
 
+## Diagramas de flujo
+
+Arranque y lazo principal:
+
+![Flujo de setup y loop](docs/diagramas/fig_flujo_principal.svg)
+
+Atención de un mensaje de Telegram:
+
+![Flujo de procesarMensaje](docs/diagramas/fig_flujo_mensajes.svg)
+
+Los diagramas están en [`docs/diagramas/`](docs/diagramas) y se regeneran con:
+
+```sh
+python3 scripts/diagramas.py        # SVG; también PNG si está instalado cairosvg
+```
+
 Cada módulo sigue la convención `Modulo_Funcion()` (por ejemplo `Camara_Capturar`,
 `Telegram_EnviarFoto`), con su `.h` documentado en formato Doxygen.
 
@@ -75,7 +102,10 @@ Cada módulo sigue la convención `Modulo_Funcion()` (por ejemplo `Camara_Captur
 │   ├── HAL/                 HAL_Camara, HAL_UART, HAL_SD, HAL_GPIO, HAL_WiFi, HAL_Sistema
 │   ├── Configuracion/       Pines.h, Parametros.h
 │   └── Comun/               Log
-├── scripts/verificar_capas.py
+├── docs/diagramas/           bloques, esquemático, capas y flujos (SVG)
+├── scripts/
+│   ├── verificar_capas.py   control de dependencias entre capas
+│   └── diagramas.py         genera docs/diagramas/
 └── platformio.ini
 ```
 
@@ -89,11 +119,13 @@ Cada módulo sigue la convención `Modulo_Funcion()` (por ejemplo `Camara_Captur
    - `CHAT_ID`: hablar con [@userinfobot](https://t.me/userinfobot).
 
    `include/config.h` está en `.gitignore`: no se sube al repositorio.
-2. Compilar y grabar con PlatformIO:
+2. Con la ESP32-CAM montada en la ESP32-CAM-MB y conectada por USB, compilar y grabar:
    ```sh
    pio run -t upload
    pio device monitor
    ```
+   La MB pone la placa en modo de grabación sola; si no lo hace, mantener presionado
+   su botón IO0 al comenzar la carga.
 
 ## Uso
 
@@ -105,3 +137,20 @@ Cada módulo sigue la convención `Modulo_Funcion()` (por ejemplo `Camara_Captur
 | Cualquier otro texto                | El bot responde con la ayuda                      |
 
 Solo se atienden mensajes del `CHAT_ID` configurado.
+
+## Limitaciones conocidas
+
+Puntos detectados al documentar el proyecto, pendientes de corregir:
+
+1. **Conflicto de pines con la microSD.** `SD_MMC.begin()` monta la tarjeta en modo de
+   4 bits, que usa IO2, IO4, IO12, IO13 (D3), IO14 (CLK) e IO15 (CMD): los mismos pines
+   del pulsador y de la UART del DFPlayer. Propuesta: montar en 1 bit
+   (`SD_MMC.begin("/sdcard", true)`, usa solo IO2, IO14 e IO15), pasar la TX hacia el
+   DFPlayer a IO12 y dejar IO13 para el pulsador.
+2. **El DFPlayer lee su propia microSD.** El audio se descarga a la tarjeta de la
+   ESP32-CAM, pero el DFPlayer reproduce desde la de su ranura, así que el archivo no
+   le llega. Propuesta: reproducir desde el ESP32 con un DAC I2S (por ejemplo
+   MAX98357A), o usar el DFPlayer solo para mensajes pregrabados.
+3. **Formato de las notas de voz.** Telegram las envía en OGG/Opus y el DFPlayer
+   decodifica MP3, WAV y WMA; renombrar el archivo a `.mp3` no alcanza. Los audios
+   enviados como MP3 sí son compatibles.
