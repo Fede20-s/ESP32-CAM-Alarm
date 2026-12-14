@@ -8,8 +8,13 @@
 #include "Pines.h"
 #include <Audio.h>   // ESP32-audioI2S (clase Audio)
 
-/** @brief Reproductor de la biblioteca: maneja I2S, red y decodificadores. */
-static Audio Amplificador_Audio;
+/**
+ * @brief Reproductor de la biblioteca: maneja I2S, red y decodificadores.
+ * @details Usa el periferico I2S1: el driver de la camara ocupa el I2S0 del
+ *          ESP32 para leer la OV2640 (modo camara), y la biblioteca toma
+ *          I2S0 si no se le indica otro puerto.
+ */
+static Audio Amplificador_Audio(false, 3, I2S_NUM_1);
 
 bool Amplificador_Iniciar(void)
 {
