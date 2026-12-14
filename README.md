@@ -2,7 +2,9 @@
 
 Alarma "inteligente" con ESP32-CAM: al presionar el pulsador saca una foto de la
 persona y la envía a Telegram. Desde Telegram se le puede responder con una nota de
-voz, que se descarga a la microSD y se reproduce por un parlante con un DFPlayer Mini.
+voz o un audio, que la placa reproduce por un parlante con un amplificador I2S
+MAX98357A. El audio llega por streaming y se decodifica en el ESP32: no se guarda en
+la placa.
 
 ## Hardware
 
@@ -10,22 +12,26 @@ voz, que se descarga a la microSD y se reproduce por un parlante con un DFPlayer
 |-------------------|-------------------------------------------------------------|
 | ESP32-CAM         | AI-Thinker, cámara OV2640, con PSRAM                        |
 | Pulsador          | GPIO 13 ↔ GND (pull-up interno)                             |
-| DFPlayer Mini     | GPIO 15 (TX) → RX del DFPlayer (divisor 1 kΩ / 2 kΩ)        |
-|                   | GPIO 14 (RX) ← TX del DFPlayer                              |
-| Parlante          | SPK1 / SPK2 del DFPlayer                                    |
-| microSD (ESP32)   | Ranura de la ESP32-CAM: guarda el audio en `/01/001.mp3`    |
+| MAX98357A         | GPIO 14 → BCLK · GPIO 15 → LRC · GPIO 2 → DIN               |
+|                   | VIN a 5 V, GND a GND; SD y GAIN sin conectar (mono, 9 dB)   |
+| Parlante          | 4 a 8 Ω, hasta 3 W, a la salida +/− del MAX98357A           |
 | ESP32-CAM-MB      | Programadora USB (CH340): 5 V, UART0 y reset automático     |
 
 El conjunto se alimenta por el USB de la ESP32-CAM-MB, que también se usa para grabar
-el firmware y ver la consola. El DFPlayer toma 5 V de la misma línea: usar un cargador
-o puerto de al menos 2 A.
+el firmware y ver la consola. El MAX98357A toma 5 V de la misma línea: usar un cargador
+o puerto de al menos 2 A. La microSD de la ESP32-CAM no se usa; sus pines quedan libres
+para el pulsador y el bus I2S.
+
+GPIO 2 es pin de arranque. El DIN del MAX98357A es una entrada de alta impedancia y no
+debería impedir la grabación; si la placa no entra en modo de grabación, desconectar
+DIN mientras se graba.
 
 ![Diagrama en bloques](docs/diagramas/fig_bloques.svg)
 
 ![Esquemático de conexiones](docs/diagramas/fig_esquematico.svg)
 
 Los pines se cambian en [`src/Configuracion/Pines.h`](src/Configuracion/Pines.h) y
-los tiempos, volumen y rutas en [`src/Configuracion/Parametros.h`](src/Configuracion/Parametros.h).
+los tiempos y el volumen en [`src/Configuracion/Parametros.h`](src/Configuracion/Parametros.h).
 
 ## Arquitectura en capas
 
@@ -35,14 +41,13 @@ los tiempos, volumen y rutas en [`src/Configuracion/Parametros.h`](src/Configura
 ┌──────────────────────────────────────────────────────────────┐
 │ Aplicacion    main.cpp: setup/loop, comandos del bot         │
 ├──────────────────────────────────────────────────────────────┤
-│ Servicios     Alerta · Audio · Telegram · Timbre · Red ·     │
+│ Servicios     Alerta · Voz · Telegram · Timbre · Red ·       │
 │               Sistema                                        │
 ├──────────────────────────────────────────────────────────────┤
-│ Dispositivos  Camara · Reproductor (DFPlayer) · MemoriaSD ·  │
-│               Pulsador · ModuloWiFi                          │
+│ Dispositivos  Camara · Amplificador (MAX98357A) · Pulsador · │
+│               ModuloWiFi                                     │
 ├──────────────────────────────────────────────────────────────┤
-│ HAL           HAL_Camara · HAL_UART · HAL_SD · HAL_GPIO ·    │
-│               HAL_WiFi · HAL_Sistema                         │
+│ HAL           HAL_Camara · HAL_GPIO · HAL_WiFi · HAL_Sistema │
 ├──────────────────────────────────────────────────────────────┤
 │ Arduino-ESP32 / ESP-IDF                                      │
 └──────────────────────────────────────────────────────────────┘
@@ -52,9 +57,9 @@ los tiempos, volumen y rutas en [`src/Configuracion/Parametros.h`](src/Configura
 | Capa             | Responsabilidad                                                                 |
 |------------------|---------------------------------------------------------------------------------|
 | **Aplicacion**   | Qué hace la alarma: arranque, lazo principal y respuesta a cada mensaje. No conoce pines ni bibliotecas. |
-| **Servicios**    | Funcionalidades completas que combinan dispositivos: enviar la alerta con foto, descargar y reproducir audio, hablar con el bot, antirrebote, conexión a la red. |
-| **Dispositivos** | Un módulo por componente físico (cámara, DFPlayer, SD, pulsador, WiFi): sabe cómo está conectado y cómo configurarlo. |
-| **HAL**          | Única capa que llama directamente al core Arduino-ESP32 / ESP-IDF (`pinMode`, `Serial2`, `esp_camera`, `SD_MMC`, `WiFi`, `ESP.restart`...). |
+| **Servicios**    | Funcionalidades completas que combinan dispositivos: enviar la alerta con foto, reproducir los audios recibidos, hablar con el bot, antirrebote, conexión a la red. |
+| **Dispositivos** | Un módulo por componente físico (cámara, amplificador, pulsador, WiFi): sabe cómo está conectado y cómo configurarlo. |
+| **HAL**          | Única capa que llama directamente al core Arduino-ESP32 / ESP-IDF (`pinMode`, `esp_camera`, `WiFi`, `millis`, `ESP.restart`...). |
 
 Reglas:
 
@@ -63,7 +68,9 @@ Reglas:
 - `Configuracion`, `Log` y `config.h` se pueden usar desde cualquier capa.
 - Excepción: el servicio `Sistema` (tiempo y reinicio) usa directamente `HAL_Sistema`.
 - Las bibliotecas de protocolo (HTTP, `UniversalTelegramBot`, `ArduinoJson`) se usan
-  en Servicios; el driver `DFPlayerMini_Fast` en el dispositivo `Reproductor`.
+  en Servicios; `ESP32-audioI2S` (I2S y decodificadores) en el dispositivo `Amplificador`.
+- El servicio de audio se llama `Voz` y no `Audio` porque `ESP32-audioI2S` ya tiene
+  un `Audio.h`.
 
 Para comprobar que se respetan las capas:
 
@@ -97,9 +104,9 @@ Cada módulo sigue la convención `Modulo_Funcion()` (por ejemplo `Camara_Captur
 │   └── config.example.h     plantilla de credenciales (copiar a config.h)
 ├── src/
 │   ├── Aplicacion/          main.cpp
-│   ├── Servicios/           Alerta, Audio, Telegram, Timbre, Red, Sistema
-│   ├── Dispositivos/        Camara, Reproductor, MemoriaSD, Pulsador, ModuloWiFi
-│   ├── HAL/                 HAL_Camara, HAL_UART, HAL_SD, HAL_GPIO, HAL_WiFi, HAL_Sistema
+│   ├── Servicios/           Alerta, Voz, Telegram, Timbre, Red, Sistema
+│   ├── Dispositivos/        Camara, Amplificador, Pulsador, ModuloWiFi
+│   ├── HAL/                 HAL_Camara, HAL_GPIO, HAL_WiFi, HAL_Sistema
 │   ├── Configuracion/       Pines.h, Parametros.h
 │   └── Comun/               Log
 ├── docs/diagramas/           bloques, esquemático, capas y flujos (SVG)
@@ -132,25 +139,34 @@ Cada módulo sigue la convención `Modulo_Funcion()` (por ejemplo `Camara_Captur
 | Acción                              | Resultado                                         |
 |-------------------------------------|---------------------------------------------------|
 | Presionar el pulsador               | Llega una foto a Telegram con instrucciones       |
-| Enviar una nota de voz o audio      | Se guarda en la SD y se reproduce en el parlante  |
-| `/reproducir`                       | Repite el último audio guardado                   |
+| Enviar una nota de voz o audio      | Se reproduce en el parlante                       |
+| `/reproducir`                       | Repite el último audio, hasta una hora después    |
+| Presionar el pulsador mientras suena| Corta el audio y saca la foto                     |
 | Cualquier otro texto                | El bot responde con la ayuda                      |
 
 Solo se atienden mensajes del `CHAT_ID` configurado.
 
-## Limitaciones conocidas
+### Qué pasa con las fotos y los audios
 
-Puntos detectados al documentar el proyecto, pendientes de corregir:
+- **Fotos:** se capturan en la PSRAM, se envían a Telegram y se liberan enseguida. No
+  se guardan en la placa; quedan en el chat de Telegram hasta que se borren.
+- **Audios:** no se guardan en la placa. Se reproducen por streaming desde el enlace de
+  descarga de Telegram, que dura al menos una hora; por eso `/reproducir` solo funciona
+  dentro de ese plazo.
+- **Mientras suena un audio** la placa no consulta Telegram, para no cortar la
+  reproducción: los mensajes que lleguen se atienden al terminar.
 
-1. **Conflicto de pines con la microSD.** `SD_MMC.begin()` monta la tarjeta en modo de
-   4 bits, que usa IO2, IO4, IO12, IO13 (D3), IO14 (CLK) e IO15 (CMD): los mismos pines
-   del pulsador y de la UART del DFPlayer. Propuesta: montar en 1 bit
-   (`SD_MMC.begin("/sdcard", true)`, usa solo IO2, IO14 e IO15), pasar la TX hacia el
-   DFPlayer a IO12 y dejar IO13 para el pulsador.
-2. **El DFPlayer lee su propia microSD.** El audio se descarga a la tarjeta de la
-   ESP32-CAM, pero el DFPlayer reproduce desde la de su ranura, así que el archivo no
-   le llega. Propuesta: reproducir desde el ESP32 con un DAC I2S (por ejemplo
-   MAX98357A), o usar el DFPlayer solo para mensajes pregrabados.
-3. **Formato de las notas de voz.** Telegram las envía en OGG/Opus y el DFPlayer
-   decodifica MP3, WAV y WMA; renombrar el archivo a `.mp3` no alcanza. Los audios
-   enviados como MP3 sí son compatibles.
+## Pendiente de probar en la placa
+
+El firmware compila (RAM 16,5 %, Flash 42,2 %), pero todavía no se probó en hardware:
+
+1. **Decodificación Opus.** Que las notas de voz de Telegram suenen bien. La biblioteca
+   detecta el formato por el `Content-Type` que envía Telegram (`audio/ogg`); si en el
+   monitor serie aparece `[AUDIO] ContentType ... not supported`, hay que ajustarlo.
+2. **Memoria.** El decodificador Opus y la conexión HTTPS del streaming usan bastante
+   RAM; los mensajes `[AUDIO]` del monitor serie muestran la memoria libre al conectar.
+3. **Arranque con GPIO 2.** Que la placa siga entrando en modo de grabación con el
+   MAX98357A conectado.
+
+Para el diagnóstico, mirar el monitor serie (`pio device monitor`) al enviar una nota
+de voz: los mensajes `[VOZ]` y `[AUDIO]` muestran cada paso.

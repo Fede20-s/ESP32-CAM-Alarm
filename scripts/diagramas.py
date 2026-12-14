@@ -108,8 +108,8 @@ def bloques():
     s.text(480, 138, "ESP32-CAM (AI-Thinker)", 16, NAVY, "bold")
     s.box(480, 200, 240, 58, ["ESP32 (Xtensa LX6, 240 MHz)", "firmware en capas · WiFi integrado"], "#fff")
     s.box(410, 290, 120, 54, ["Cámara", "OV2640"], "#fff")
-    s.box(550, 290, 120, 54, ["microSD", "bus SDMMC"], "#fff")
-    s.box(480, 380, 240, 46, ["PSRAM 4 MB", "buffer de la foto JPEG"], "#fff", size=12)
+    s.box(550, 290, 120, 54, ["Decodificador", "Opus / MP3 (software)"], "#fff", size=12)
+    s.box(480, 380, 240, 46, ["PSRAM 4 MB", "foto JPEG y buffers de audio"], "#fff", size=12)
     s.path([(410, 263), (410, 231)], NAVY, both=True)
     s.path([(550, 263), (550, 231)], NAVY, both=True)
     s.path([(357, 380), (345, 380), (345, 200), (357, 200)], NAVY, both=True)
@@ -119,16 +119,15 @@ def bloques():
     s.path([(215, 200), (328, 200)], TEXT)
     s.text(272, 191, "GPIO 13", 12, BLUE, "bold")
 
-    # DFPlayer y parlante
-    s.box(130, 330, 170, 74, ["DFPlayer Mini", "decodificador MP3", "+ su propia microSD"], "#fff")
-    s.path([(328, 318), (217, 318)], TEXT)
-    s.path([(215, 345), (328, 345)], TEXT)
-    s.text(272, 310, "IO15 → RX", 12, BLUE, "bold")
-    s.text(272, 364, "IO14 ← TX", 12, BLUE, "bold")
-    s.text(272, 288, "UART2 · 9600 bps", 11, TEXT, italic=True)
-    s.box(130, 460, 170, 54, ["Parlante", "8 Ω · ≤ 3 W"], "#fff")
+    # Amplificador I2S y parlante
+    s.box(130, 330, 170, 74, ["MAX98357A", "DAC + amplificador", "clase D, I2S"], "#fff")
+    s.path([(328, 330), (217, 330)], TEXT)
+    s.text(272, 300, "I2S", 12, BLUE, "bold")
+    s.text(272, 318, "IO14 BCLK · IO15 LRC", 10, BLUE)
+    s.text(272, 348, "IO2 DIN", 10, BLUE)
+    s.box(130, 460, 170, 54, ["Parlante", "4–8 Ω · ≤ 3 W"], "#fff")
     s.path([(130, 367), (130, 431)], TEXT)
-    s.text(140, 404, "SPK1 / SPK2", 11, BLUE, "bold", "start")
+    s.text(140, 404, "salida +/−", 11, BLUE, "bold", "start")
 
     # Programadora ESP32-CAM-MB y alimentacion
     s.box(480, 545, 230, 62, ["ESP32-CAM-MB", "USB ↔ UART0 (CH340) · 5 V", "reset automático al programar"],
@@ -147,7 +146,8 @@ def bloques():
     s.text(660, 150, "WiFi", 12, BLUE, "bold")
     s.box(800, 230, 160, 62, ["Telegram Bot API", "api.telegram.org"], "#fff", rx=24)
     s.path([(800, 139), (800, 197)], TEXT, both=True)
-    s.text(812, 172, "HTTPS (Internet)", 12, BLUE, "bold", anchor="start")
+    s.text(812, 165, "HTTPS (Internet)", 12, BLUE, "bold", anchor="start")
+    s.text(812, 181, "foto · audio por streaming", 10, BLUE, anchor="start")
     s.box(800, 350, 160, 62, ["App Telegram", "usuario (CHAT_ID)"], "#fff")
     s.path([(800, 263), (800, 317)], TEXT, both=True)
     s.text(812, 285, "foto y avisos ↓", 11, BLUE, "bold", anchor="start")
@@ -179,37 +179,37 @@ def capas():
           NAVY, NAVY, "#FFFFFF")
     s.path([(470, 96), (470, 133)], NAVY)
 
-    servicios = {"Alerta": (0, "foto → Telegram"), "Telegram": (1, "bot, mensajes"), "Audio": (2.5, "descarga + play"),
+    servicios = {"Alerta": (0, "foto → Telegram"), "Telegram": (1, "bot, getUpdates"), "Voz": (2, "streaming"),
                  "Timbre": (4, "antirrebote"), "Red": (5, "conexión"), "Sistema": (6, "tiempo, reinicio")}
     for n, (i, t) in servicios.items():
         s.box(slot(i), 185, bw, bh, [n, t], "#fff")
-    dispositivos = {"Camara": (0, "OV2640"), "Reproductor": (2, "DFPlayerMini_Fast"), "MemoriaSD": (3, "microSD"),
+    dispositivos = {"Camara": (0, "OV2640"), "Amplificador": (2, "MAX98357A"),
                     "Pulsador": (4, "GPIO 13"), "ModuloWiFi": (5, "estación")}
     for n, (i, t) in dispositivos.items():
-        s.box(slot(i), 315, bw + (8 if i == 2 else 0), bh, [n, t], "#fff")
-    hal = {"HAL_Camara": (0, "esp_camera"), "HAL_UART": (2, "Serial2"), "HAL_SD": (3, "SD_MMC"),
-           "HAL_GPIO": (4, "pinMode/Read"), "HAL_WiFi": (5, "WiFi"), "HAL_Sistema": (6, "millis, ESP")}
+        s.box(slot(i), 315, bw, bh, [n, t], "#fff")
+    hal = {"HAL_Camara": (0, "esp_camera"), "HAL_GPIO": (4, "pinMode/Read"),
+           "HAL_WiFi": (5, "WiFi"), "HAL_Sistema": (6, "millis, ESP")}
     for n, (i, t) in hal.items():
         s.box(slot(i), 445, bw, bh, [n, t], "#fff", size=12)
 
-    s.box(slot(1), 548, 200, 40, ["UniversalTelegramBot · ArduinoJson", "HTTPClient · WiFiClientSecure"],
-          "#fff", DGRAY, size=11)
+    s.box(slot(1) - 20, 548, 180, 40, ["UniversalTelegramBot", "ArduinoJson · HTTPClient"], "#fff", DGRAY, size=11)
+    s.box(slot(2) + 10, 548, 110, 40, ["ESP32-audioI2S", "I2S + Opus/MP3"], "#fff", DGRAY, size=11)
     s.box((slot(0) + slot(6)) / 2, 608, slot(6) - slot(0) + 108, 36,
-          ["Núcleo Arduino-ESP32 / ESP-IDF: esp_camera · SD_MMC · Serial2 · WiFi · GPIO · ESP"], "#fff", DGRAY, size=12)
+          ["Núcleo Arduino-ESP32 / ESP-IDF: esp_camera · I2S · WiFi · GPIO · ESP"], "#fff", DGRAY, size=12)
 
     s.path([(slot(0) + bw / 2, 185), (slot(1) - bw / 2 - 2, 185)], BLUE)   # Alerta -> Telegram
-    s.path([(slot(0), 211), (slot(0), 287)], NAVY)
-    s.path([(slot(2.5) - 10, 211), (slot(2), 287)], NAVY)
-    s.path([(slot(2.5) + 10, 211), (slot(3), 287)], NAVY)
-    for i in (4, 5):
+    for i in (0, 2, 4, 5):
         s.path([(slot(i), 211), (slot(i), 287)], NAVY)
-    for i in (0, 2, 3, 4, 5):
+    for i in (0, 4, 5):
         s.path([(slot(i), 341), (slot(i), 417)], NAVY)
+    s.path([(slot(2), 341), (slot(2) + 10, 526)], DGRAY, dash="6,4")      # Amplificador -> ESP32-audioI2S
+    s.text(slot(2) + 12, 400, "biblioteca", 10, DGRAY, italic=True, anchor="start")
     s.path([(slot(6), 211), (slot(6), 417)], ORANGE, dash="6,4")          # Sistema -> HAL_Sistema
     s.text(slot(6) + 6, 300, "excepción", 11, ORANGE, "bold", "start")
     s.path([(slot(1), 211), (slot(1), 526)], DGRAY, dash="6,4")           # Telegram -> bibliotecas
-    for i in (0, 2, 3, 4, 5, 6):
+    for i in (0, 4, 5, 6):
         s.path([(slot(i), 471), (slot(i), 588)], DGRAY)
+    s.path([(slot(2) + 10, 568), (slot(2) + 10, 588)], DGRAY)
 
     s.rect(910, 20, 200, 620, LGREEN, GREEN, 1.5, 8)
     s.text(1010, 46, "TRANSVERSALES", 13, GREEN, "bold")
@@ -231,7 +231,7 @@ def terminal(s, cx, cy, t, w=200):
 
 
 def flujo_principal():
-    s = SVG(900, 1190)
+    s = SVG(900, 1270)
     C, PW, PH = 330, 300, 48
 
     def proc(cy, ls, fill="#fff"):
@@ -253,7 +253,7 @@ def flujo_principal():
     down(146, 166)
     proc(190, ["Timbre_Iniciar()", "GPIO 13 con pull-up"])
     down(214, 234)
-    proc(258, ["Audio_Iniciar()", "DFPlayer por UART2 + montar microSD, crear /01"])
+    proc(258, ["Voz_Iniciar()", "MAX98357A por I2S (IO14, IO15, IO2)"])
     down(282, 302)
     s.diamond(C, 340, 250, 74, ["Alerta_Iniciar()", "¿cámara OK?"])
     s.path([(C + 125, 340), (640, 340), (640, 365)]); no(C + 150, 332)
@@ -271,33 +271,39 @@ def flujo_principal():
     proc(614, ["Enviar \"Alarma en línea!\""])
 
     # loop()
-    s.rect(30, 660, 840, 520, "#FAFCFE", BLUE, 1.2, 10, dash="8,5")
+    s.rect(30, 660, 840, 600, "#FAFCFE", BLUE, 1.2, 10, dash="8,5")
     s.text(C + 16, 684, "loop() — se repite sin bloquear (tiempos con millis)", 14, NAVY, "bold", "start")
     down(638, 707)
     s.dot(C, 712, NAVY)
     down(712, 728)
-    s.box(C, 748, PW, 40, ["ahora = Sistema_Millis()"], "#fff", size=12)
-    down(768, 790)
+    s.box(C, 750, PW, 44, ["Voz_Procesar()", "avanza el audio · ahora = Sistema_Millis()"], "#fff", size=12)
+    down(772, 790)
     s.diamond(C, 830, 290, 80, ["Timbre_Presionado()", "¿botón y > 500 ms?"])
-    s.path([(C + 145, 830), (640, 830), (640, 855)]); s.text(C + 165, 822, "sí", 12, GREEN, "bold")
-    s.box(640, 884, 230, 58, ["Alerta_Enviar()", "foto JPEG + instrucciones", "a Telegram"], LIGHT, size=12)
-    s.path([(640, 913), (640, 940), (C + 4, 940)])
+    s.path([(C + 145, 830), (640, 830), (640, 852)]); s.text(C + 165, 822, "sí", 12, GREEN, "bold")
+    s.box(640, 884, 240, 62, ["Alerta_Enviar()", "corta el audio si suena,", "foto JPEG a Telegram"], LIGHT, size=12)
+    s.path([(640, 915), (640, 940), (C + 4, 940)])
     s.text(C + 10, 890, "no", 12, ORANGE, "bold", "start")
     down(870, 935)
     s.dot(C, 940)
-    down(940, 960)
-    s.diamond(C, 1000, 290, 80, ["¿pasaron 2000 ms", "desde el último poll?"])
-    s.path([(C - 145, 1000), (80, 1000), (80, 712), (C - 4, 712)]); no(C - 165, 992)
-    si(C + 10, 1056)
-    down(1040, 1072)
-    s.diamond(C, 1102, 230, 60, ["¿Red_Conectada()?"], size=12)
-    s.path([(C - 115, 1102), (180, 1102), (180, 1127)]); no(C - 132, 1094)
-    s.path([(C + 115, 1102), (600, 1102), (600, 1127)]); s.text(C + 132, 1094, "sí", 12, GREEN, "bold")
-    s.box(180, 1146, 170, 36, ["Red_Reconectar()"], LORANGE, ORANGE, size=12)
-    s.path([(95, 1146), (80, 1146), (80, 1000)], arrow=False)
-    s.dot(80, 1000)
-    s.box(600, 1146, 340, 36, ["Telegram_AtenderMensajes(procesarMensaje) → Fig. 5"], LIGHT, size=12)
-    s.path([(770, 1146), (850, 1146), (850, 712), (C + 4, 712)])
+    down(940, 958)
+    s.diamond(C, 990, 250, 64, ["¿suena un audio?"], size=12)
+    s.path([(C - 125, 990), (84, 990)]); s.text(C - 145, 982, "sí", 12, GREEN, "bold")
+    s.text(C - 220, 1010, "no consultar Telegram", 10, TEXT, italic=True)
+    s.text(C + 10, 1040, "no", 12, ORANGE, "bold", "start")
+    down(1022, 1042)
+    s.diamond(C, 1082, 290, 80, ["¿pasaron 2000 ms", "desde el último poll?"])
+    s.path([(C - 145, 1082), (84, 1082)]); no(C - 165, 1074)
+    si(C + 10, 1138)
+    down(1122, 1152)
+    s.diamond(C, 1182, 230, 60, ["¿Red_Conectada()?"], size=12)
+    s.path([(C - 115, 1182), (180, 1182), (180, 1207)]); no(C - 132, 1174)
+    s.path([(C + 115, 1182), (600, 1182), (600, 1207)]); s.text(C + 132, 1174, "sí", 12, GREEN, "bold")
+    s.box(180, 1226, 170, 36, ["Red_Reconectar()"], LORANGE, ORANGE, size=12)
+    s.box(600, 1226, 340, 36, ["Telegram_AtenderMensajes(procesarMensaje) → Fig. 5"], LIGHT, size=12)
+    # Retornos al inicio del loop
+    s.path([(95, 1226), (80, 1226), (80, 712), (C - 4, 712)])
+    s.dot(80, 990); s.dot(80, 1082)
+    s.path([(770, 1226), (850, 1226), (850, 712), (C + 4, 712)])
     s.save("fig_flujo_principal")
 
 
@@ -305,7 +311,7 @@ def flujo_principal():
 #  4. Diagrama de flujo: atencion de un mensaje
 # ════════════════════════════════════════════════════════════
 def flujo_mensajes():
-    s = SVG(920, 980)
+    s = SVG(920, 900)
     C = 330
 
     def si(x, y):
@@ -314,65 +320,69 @@ def flujo_mensajes():
     def no(x, y):
         s.text(x, y, "no", 12, ORANGE, "bold")
 
-    def error(cx, cy, ls, h=44):
-        s.box(cx, cy, 190, h, ls, LORANGE, ORANGE, size=12)
+    def aviso(cx, cy, ls, h=44, w=190):
+        s.box(cx, cy, w, h, ls, LORANGE, ORANGE, size=12)
 
     terminal(s, C, 40, "procesarMensaje(msg)", 230)
     s.path([(C, 60), (C, 82)])
     s.diamond(C, 122, 270, 80, ["Telegram_ChatAutorizado()", "¿CHAT_ID correcto?"])
     s.path([(C + 135, 122), (790, 122), (790, 146)]); no(C + 160, 114)
-    error(790, 170, ["Ignorar el mensaje", "(solo se registra en Log)"])
+    aviso(790, 170, ["Ignorar el mensaje", "(solo se registra en Log)"])
     si(C + 10, 177)
     s.path([(C, 162), (C, 192)])
     s.diamond(C, 232, 220, 80, ["¿tipo de", "mensaje?"])
 
-    # Rama texto ("message")
+    # Rama texto
     TX = 150
     s.path([(C - 110, 232), (TX, 232), (TX, 278)])
-    s.text(TX + 40, 224, "\"message\"", 12, BLUE, "bold")
+    s.text(TX + 40, 224, "TEXTO", 12, BLUE, "bold")
     s.diamond(TX, 320, 200, 80, ["¿texto ==", "/reproducir?"], size=12)
     si(TX + 10, 374)
-    s.path([(TX, 360), (TX, 398)])
-    s.box(TX, 428, 210, 58, ["Avisar \"Reproduciendo…\"", "Audio_Reproducir()"], LIGHT, size=12)
-    s.path([(TX + 100, 320), (310, 320), (310, 500)])
+    s.path([(TX, 360), (TX, 392)])
+    s.diamond(TX, 436, 230, 88, ["Voz_RepetirUltima()", "¿hay audio de", "menos de 1 hora?"], size=12)
+    s.path([(TX, 480), (TX, 494), (95, 494), (95, 510)])
+    s.text(TX + 8, 492, "sí", 12, GREEN, "bold", "start")
+    s.box(95, 536, 150, 48, ["Avisar", "\"Reproduciendo…\""], LIGHT, size=12)
+    s.path([(TX + 115, 436), (290, 436), (290, 512)]); s.text(282, 428, "no", 12, ORANGE, "bold")
+    aviso(255, 536, ["No hay audio", "para repetir"], 44, 150)
+    s.path([(TX + 100, 320), (380, 320), (380, 690)])
     s.text(TX + 125, 312, "no", 12, ORANGE, "bold")
-    s.box(310, 530, 220, 56, ["Enviar texto de ayuda", "(comandos disponibles)"], "#fff", size=12)
+    s.box(380, 718, 180, 52, ["Enviar texto de ayuda", "(comandos disponibles)"], "#fff", size=12)
 
-    # Rama audio ("voice" / "audio")
-    AX = 560
+    # Rama voz / audio
+    AX = 590
     s.path([(C + 110, 232), (AX, 232), (AX, 258)])
-    s.text(C + 125, 224, "\"voice\" / \"audio\"", 12, BLUE, "bold", "start")
-    s.diamond(AX, 298, 220, 80, ["¿se obtuvo", "el file_id?"], size=12)
-    s.path([(AX + 110, 298), (790, 298), (790, 322)]); no(AX + 130, 290)
-    error(790, 352, ["Avisar: reenviarlo", "como ARCHIVO de audio"], 56)
+    s.text(C + 125, 224, "VOZ / AUDIO", 12, BLUE, "bold", "start")
+    s.diamond(AX, 298, 220, 80, ["¿hay", "file_id?"], size=12)
+    s.path([(AX + 110, 298), (800, 298), (800, 322)]); no(AX + 130, 290)
+    aviso(800, 346, ["Avisar que no se", "pudo procesar"], 44, 170)
     si(AX + 10, 352)
-    s.path([(AX, 338), (AX, 368)])
-    s.box(AX, 396, 250, 52, ["Avisar \"Descargando audio…\"", "Telegram_ObtenerUrlArchivo()"], "#fff", size=12)
-    s.path([(AX, 422), (AX, 446)])
-    s.diamond(AX, 482, 200, 70, ["¿URL válida?"], size=12)
-    s.path([(AX + 100, 482), (790, 482), (790, 504)]); no(AX + 120, 474)
-    error(790, 526, ["Avisar error de URL"])
-    si(AX + 10, 532)
-    s.path([(AX, 517), (AX, 546)])
-    s.box(AX, 574, 250, 54, ["Audio_Descargar(url)", "HTTP GET → /01/001.mp3 en la SD"], "#fff", size=12)
-    s.path([(AX, 601), (AX, 626)])
-    s.diamond(AX, 664, 220, 74, ["¿se escribió", "al menos 1 byte?"], size=12)
-    s.path([(AX + 110, 664), (790, 664), (790, 688)]); no(AX + 130, 656)
-    error(790, 710, ["Avisar error de SD"])
-    si(AX + 10, 716)
-    s.path([(AX, 701), (AX, 728)])
-    s.box(AX, 760, 250, 62, ["Esperar 300 ms · Audio_Reproducir()", "Avisar \"Reproduciendo en el speaker!\""],
+    s.path([(AX, 338), (AX, 366)])
+    s.box(AX, 392, 250, 50, ["Telegram_ObtenerUrlArchivo()", "API getFile → enlace de descarga"], "#fff", size=12)
+    s.path([(AX, 417), (AX, 440)])
+    s.diamond(AX, 476, 200, 70, ["¿URL válida?"], size=12)
+    s.path([(AX + 100, 476), (800, 476), (800, 498)]); no(AX + 120, 468)
+    aviso(800, 520, ["Avisar error", "al obtener el audio"], 44, 170)
+    si(AX + 10, 526)
+    s.path([(AX, 511), (AX, 538)])
+    s.box(AX, 568, 250, 58, ["Avisar \"Reproduciendo…\"", "Voz_Reproducir(url): streaming,", "Opus/MP3 decodificado en el ESP32"],
           LIGHT, size=12)
+    s.path([(AX, 597), (AX, 620)])
+    s.diamond(AX, 656, 200, 70, ["¿empezó a sonar?"], size=12)
+    s.path([(AX + 100, 656), (800, 656), (800, 678)]); no(AX + 120, 648)
+    aviso(800, 700, ["Avisar que no se", "pudo reproducir"], 44, 170)
+    si(AX + 10, 706)
 
     # Uniones hacia el fin
-    FY = 880
-    s.path([(TX - 105, 428), (40, 428), (40, FY), (C - 4, FY)])
-    s.path([(310, 558), (310, FY)], arrow=False)
-    s.path([(AX, 791), (AX, FY), (C + 4, FY)])
+    FY = 800
+    s.path([(95, 560), (95, FY), (C - 4, FY)])
+    s.path([(255, 558), (255, FY)], arrow=False)
+    s.path([(380, 744), (380, FY)], arrow=False)
+    s.path([(AX, 691), (AX, FY), (C + 4, FY)])
     s.path([(885, 170), (900, 170), (900, FY), (AX, FY)], arrow=False)
-    for y in (352, 526, 710):
+    for y in (346, 520, 700):
         s.path([(885, y), (900, y)], arrow=False)
-    s.dot(310, FY); s.dot(AX, FY)
+    s.dot(255, FY); s.dot(380, FY); s.dot(AX, FY)
     s.path([(C, FY), (C, FY + 22)])
     terminal(s, C, FY + 44, "Fin: vuelve a Telegram_AtenderMensajes", 320)
     s.save("fig_flujo_mensajes")
@@ -398,47 +408,53 @@ def esquematico():
     s.text(140, 300, "+", 14, RED, "bold", "start")
     s.text(140, 418, "−", 14, BLK, "bold", "start")
 
-    # DFPlayer Mini
-    DX, DY, DW, DH = 300, 210, 170, 300
-    s.rect(DX, DY, DW, DH, LIGHT, NAVY, 2, 6)
-    s.text(DX + DW / 2, DY + 24, "U2  DFPlayer Mini", 14, NAVY, "bold")
-    s.text(DX + DW / 2, DY + 42, "(MP3-TF-16P)", 11, TEXT)
-    for n, y in {"VCC (1)": 270, "RX (2)": 310, "TX (3)": 370, "GND (7)": 470}.items():
-        s.path([(DX + DW, y), (DX + DW + 25, y)], BLK, 1.5, arrow=False)
-        s.text(DX + DW - 8, y + 4, n, 12, TEXT, "bold", "end")
-    for n, y in {"SPK1 (6)": 330, "SPK2 (8)": 410}.items():
-        s.path([(DX - 25, y), (DX, y)], BLK, 1.5, arrow=False)
-        s.text(DX + 8, y + 4, n, 12, TEXT, "bold", "start")
-    s.text(DX + DW / 2, DY + DH - 16, "ranura microSD propia", 11, TEXT, italic=True)
+    # MAX98357A
+    MX, MY, MW, MH = 330, 190, 170, 320
+    s.rect(MX, MY, MW, MH, LIGHT, NAVY, 2, 6)
+    s.text(MX + MW / 2, MY + 24, "U2  MAX98357A", 14, NAVY, "bold")
+    s.text(MX + MW / 2, MY + 42, "(DAC + amp. I2S)", 11, TEXT)
+    pines_mx = {"VIN": 250, "LRC": 310, "BCLK": 350, "DIN": 390, "GAIN": 425, "SD": 455, "GND": 485}
+    for n, y in pines_mx.items():
+        sin_conexion = n in ("GAIN", "SD")
+        s.path([(MX + MW, y), (MX + MW + 25, y)], DGRAY if sin_conexion else BLK, 1.5, arrow=False)
+        s.text(MX + MW - 8, y + 4, n, 12, DGRAY if sin_conexion else TEXT, "bold", "end")
+        if sin_conexion:
+            s.path([(MX + MW + 19, y - 6), (MX + MW + 31, y + 6)], DGRAY, 1.5, arrow=False)
+            s.path([(MX + MW + 19, y + 6), (MX + MW + 31, y - 6)], DGRAY, 1.5, arrow=False)
+    s.text(MX + MW + 36, 445, "sin conectar", 10, DGRAY, italic=True, anchor="start")
+    s.text(MX + MW + 36, 458, "(mono, 9 dB)", 10, DGRAY, italic=True, anchor="start")
+    for n, y in {"OUT+": 330, "OUT−": 410}.items():
+        s.path([(MX - 25, y), (MX, y)], BLK, 1.5, arrow=False)
+        s.text(MX + 8, y + 4, n, 12, TEXT, "bold", "start")
 
     # Parlante
-    SX = 230
-    s.path([(DX - 25, 330), (SX, 330), (SX, 352)], BLK, 1.5, arrow=False)
-    s.path([(DX - 25, 410), (SX, 410), (SX, 388)], BLK, 1.5, arrow=False)
+    SX = 255
+    s.path([(MX - 25, 330), (SX, 330), (SX, 352)], BLK, 1.5, arrow=False)
+    s.path([(MX - 25, 410), (SX, 410), (SX, 388)], BLK, 1.5, arrow=False)
     s.add(f'<rect x="{SX - 8}" y="352" width="16" height="36" fill="#fff" stroke="{BLK}" stroke-width="1.5"/>')
     s.add(f'<polygon points="{SX - 8},352 {SX - 30},336 {SX - 30},404 {SX - 8},388" fill="#fff" '
           f'stroke="{BLK}" stroke-width="1.5"/>')
     s.text(SX - 20, 430, "LS1", 12, TEXT, "bold")
-    s.text(SX - 20, 446, "8 Ω ≤ 3 W", 11, TEXT)
+    s.text(SX - 20, 446, "4–8 Ω ≤ 3 W", 11, TEXT)
 
-    s.path([(DX + DW + 25, 270), (520, 270), (520, V5)], RED, 2, arrow=False); s.dot(520, V5, RED)
-    s.path([(DX + DW + 25, 470), (500, 470), (500, GND)], BLK, 2, arrow=False); s.dot(500, GND, BLK)
+    s.path([(MX + MW + 25, 250), (560, 250), (560, V5)], RED, 2, arrow=False); s.dot(560, V5, RED)
+    s.path([(MX + MW + 25, 485), (540, 485), (540, GND)], BLK, 2, arrow=False); s.dot(540, GND, BLK)
 
     # ESP32-CAM
     EX, EY, EW, EH = 760, 170, 190, 400
     s.rect(EX, EY, EW, EH, LIGHT, NAVY, 2, 6)
     s.text(EX + EW / 2, EY + 24, "U1  ESP32-CAM", 14, NAVY, "bold")
     s.text(EX + EW / 2, EY + 42, "(AI-Thinker)", 11, TEXT)
-    for n, y in {"5V": 210, "IO15": 310, "IO14": 370, "IO13": 430, "GND": 530}.items():
+    for n, y in {"5V": 210, "IO15": 310, "IO14": 350, "IO2": 390, "IO13": 440, "GND": 530}.items():
         s.path([(EX - 25, y), (EX, y)], BLK, 1.5, arrow=False)
         s.text(EX + 8, y + 4, n, 12, TEXT, "bold", "start")
-    s.text(EX + 60, 318, "UART2 TX", 10, BLUE, anchor="start")
-    s.text(EX + 60, 378, "UART2 RX", 10, BLUE, anchor="start")
-    s.text(EX + 60, 438, "pull-up int.", 10, BLUE, anchor="start")
-    s.text(EX + EW / 2, 480, "OV2640 y microSD", 11, TEXT, italic=True)
-    s.text(EX + EW / 2, 495, "integradas en la placa", 11, TEXT, italic=True)
-    prog = {"U0TXD": 260, "U0RXD": 300, "IO0": 340, "GND": 380}
-    for n, y in prog.items():
+    s.text(EX + 56, 318, "I2S LRC", 10, BLUE, anchor="start")
+    s.text(EX + 56, 358, "I2S BCLK", 10, BLUE, anchor="start")
+    s.text(EX + 56, 398, "I2S DOUT", 10, BLUE, anchor="start")
+    s.text(EX + 56, 448, "pull-up int.", 10, BLUE, anchor="start")
+    s.text(EX + EW / 2, 485, "OV2640 integrada;", 11, TEXT, italic=True)
+    s.text(EX + EW / 2, 500, "microSD sin usar", 11, TEXT, italic=True)
+    for n, y in {"U0TXD": 260, "U0RXD": 300, "IO0": 340, "GND": 380}.items():
         s.path([(EX + EW, y), (EX + EW + 25, y)], DGRAY, 1.5, arrow=False)
         s.text(EX + EW - 8, y + 4, n, 12, "#595959", "bold", "end")
         s.path([(EX + EW + 25, y), (1000, y)], DGRAY, 1.2, arrow=False, dash="4,3")
@@ -448,42 +464,26 @@ def esquematico():
     s.path([(EX - 25, 210), (700, 210), (700, V5)], RED, 2, arrow=False); s.dot(700, V5, RED)
     s.path([(EX - 25, 530), (720, 530), (720, GND)], BLK, 2, arrow=False); s.dot(720, GND, BLK)
 
-    # IO15 -> R1 -> nodo -> RX del DFPlayer ; nodo -> R2 -> GND
-    NX = 560
-    m = (EX - 25 + NX) / 2
-    s.path([(EX - 25, 310), (m + 22, 310)], BLK, 1.5, arrow=False)
-    s.add(f'<rect x="{m - 22}" y="302" width="44" height="16" fill="#fff" stroke="{BLK}" stroke-width="1.5"/>')
-    s.path([(m - 22, 310), (NX, 310)], BLK, 1.5, arrow=False)
-    s.text(m, 296, "R1 1 kΩ", 11, TEXT, "bold")
-    s.path([(NX, 310), (DX + DW + 25, 310)], BLUE, 1.8, arrow=False)
-    s.dot(NX, 310, BLK)
-    s.path([(NX, 310), (NX, 433)], BLK, 1.5, arrow=False)
-    s.add(f'<rect x="{NX - 8}" y="433" width="16" height="44" fill="#fff" stroke="{BLK}" stroke-width="1.5"/>')
-    s.path([(NX, 477), (NX, GND)], BLK, 1.5, arrow=False); s.dot(NX, GND, BLK)
-    s.text(NX + 14, 459, "R2 2 kΩ", 11, TEXT, "bold", "start")
-
-    # TX del DFPlayer -> IO14 (salta por encima de R2)
-    s.path([(DX + DW + 25, 370), (NX - 8, 370)], BLUE, 1.8, arrow=False)
-    s.add(f'<path d="M {NX - 8},370 A 8,8 0 0 1 {NX + 8},370" fill="none" stroke="{BLUE}" stroke-width="1.8"/>')
-    s.path([(NX + 8, 370), (EX - 25, 370)], BLUE, 1.8, arrow=False)
-    s.text(640, 362, "TX → IO14", 11, BLUE, "bold")
+    # Bus I2S: ESP32 -> MAX98357A
+    for (y_esp, y_mx) in ((310, 310), (350, 350), (390, 390)):
+        s.path([(EX - 25, y_esp), (MX + MW + 25, y_mx)], BLUE, 1.8, arrow=False)
 
     # Pulsador IO13 -> GND
     PX = 650
-    s.path([(EX - 25, 430), (PX, 430), (PX, 470)], BLK, 1.5, arrow=False)
-    s.dot(PX, 470, BLK); s.dot(PX, 510, BLK)
-    s.path([(PX - 14, 466), (PX - 6, 512)], BLK, 1.8, arrow=False)
-    s.path([(PX - 24, 490), (PX - 10, 490)], BLK, 1.5, arrow=False)
-    s.path([(PX - 24, 482), (PX - 24, 498)], BLK, 1.5, arrow=False)
-    s.text(PX + 12, 486, "S1", 12, TEXT, "bold", "start")
-    s.text(PX + 12, 502, "pulsador NA", 11, TEXT, anchor="start")
-    s.path([(PX, 510), (PX, GND)], BLK, 1.5, arrow=False); s.dot(PX, GND, BLK)
+    s.path([(EX - 25, 440), (PX, 440), (PX, 480)], BLK, 1.5, arrow=False)
+    s.dot(PX, 480, BLK); s.dot(PX, 520, BLK)
+    s.path([(PX - 14, 476), (PX - 6, 522)], BLK, 1.8, arrow=False)
+    s.path([(PX - 24, 500), (PX - 10, 500)], BLK, 1.5, arrow=False)
+    s.path([(PX - 24, 492), (PX - 24, 508)], BLK, 1.5, arrow=False)
+    s.text(PX + 12, 496, "S1", 12, TEXT, "bold", "start")
+    s.text(PX + 12, 512, "pulsador NA", 11, TEXT, anchor="start")
+    s.path([(PX, 520), (PX, GND)], BLK, 1.5, arrow=False); s.dot(PX, GND, BLK)
 
-    # Advertencia
-    s.rect(300, 660, 650, 52, LORANGE, ORANGE, 1.5, 6)
-    s.text(625, 681, "ATENCIÓN: IO13, IO14 e IO15 también son D3, CLK y CMD de la microSD integrada (bus SDMMC).",
-           12, ORANGE, "bold")
-    s.text(625, 699, "Con la SD montada en modo 4 bits hay conflicto con el pulsador y la UART2 (ver README).", 12, ORANGE)
+    # Nota
+    s.rect(300, 660, 650, 52, LIGHT, BLUE, 1.5, 6)
+    s.text(625, 681, "IO2 es pin de arranque: el DIN del MAX98357A es de alta impedancia y no impide grabar.",
+           12, NAVY, "bold")
+    s.text(625, 699, "Si la placa no entra en modo de grabación, desconectar DIN mientras se graba.", 12, NAVY)
     s.save("fig_esquematico")
 
 

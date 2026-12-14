@@ -4,62 +4,165 @@
  */
 #include "Telegram.h"
 #include "Log.h"
+#include "Parametros.h"
 #include "config.h"
 #include <ArduinoJson.h>
 #include <HTTPClient.h>
 #include <UniversalTelegramBot.h>
 #include <WiFiClientSecure.h>
 
+/** @brief Cliente HTTPS compartido por todos los pedidos a la API. */
 static WiFiClientSecure     Telegram_Cliente;
+
+/** @brief Bot de la biblioteca: se usa solo para enviar texto y fotos. */
 static UniversalTelegramBot Telegram_Bot(BOT_TOKEN, Telegram_Cliente);
+
+/** @brief update_id del proximo mensaje a pedir (los anteriores quedan leidos). */
+static uint32_t Telegram_ProximoUpdate = 0;
 
 // ── Envio de foto por bytes (sendPhotoByBinary usa callbacks) ──
 static const uint8_t* Telegram_FotoDatos    = nullptr;
 static size_t         Telegram_FotoLargo    = 0;
 static size_t         Telegram_FotoEnviados = 0;
 
+/** @brief Callback de sendPhotoByBinary: quedan bytes por enviar. */
 static bool Telegram_FotoHayMasDatos()
 {
     return Telegram_FotoEnviados < Telegram_FotoLargo;
 }
 
+/** @brief Callback de sendPhotoByBinary: siguiente byte de la foto. */
 static byte Telegram_FotoSiguienteByte()
 {
     return Telegram_FotoDatos[Telegram_FotoEnviados++];
 }
 
+
+// ════════════════════════════════════════════════════════════
+//  PEDIDOS A LA API
+// ════════════════════════════════════════════════════════════
+
 /**
- * @brief Obtener el file_id de una nota de voz o audio.
- * @details En UniversalTelegramBot V1.3.0, si el mensaje tiene adjunto
- * (hasDocument) el file_id viene en file_path. Si esta vacio, se intenta
- * parsear el JSON crudo que la biblioteca a veces deja en text.
+ * @brief Hacer un GET a un metodo de la API y devolver el cuerpo de la respuesta.
+ * @param metodoYParametros Por ejemplo "getUpdates?offset=10".
+ * @param[out] respuesta Cuerpo JSON; solo se escribe si retorna true.
+ * @return false si no hubo respuesta HTTP 200.
  */
-static String Telegram_ExtraerArchivoId(const telegramMessage& msg)
+static bool Telegram_Pedir(const String& metodoYParametros, String& respuesta)
 {
-    String fileId = "";
+    String url = "https://api.telegram.org/bot";
+    url += BOT_TOKEN;
+    url += "/";
+    url += metodoYParametros;
 
-    if (msg.hasDocument) {
-        fileId = msg.file_path;
+    HTTPClient http;
+    http.begin(Telegram_Cliente, url);
+    http.setTimeout(TELEGRAM_TIMEOUT_MS);
+    int code = http.GET();
+    if (code != HTTP_CODE_OK) {
+        // No se registra la URL: contiene el token del bot
+        Log_Printf("[TELEGRAM] HTTP error: %d\n", code);
+        http.end();
+        return false;
     }
-
-    if (fileId.length() == 0 && msg.text.length() > 0) {
-        DynamicJsonDocument doc(2048);
-        if (!deserializeJson(doc, msg.text)) {
-            if (doc.containsKey("file_id")) {
-                fileId = doc["file_id"].as<String>();
-            }
-        }
-    }
-    return fileId;
+    respuesta = http.getString();
+    http.end();
+    return true;
 }
+
+/**
+ * @brief Pedir mensajes nuevos a getUpdates, filtrando solo los campos usados.
+ * @param offset Primer update_id a pedir; -1 pide solo el ultimo.
+ * @param limite Cantidad maxima de mensajes.
+ * @param[out] doc Documento JSON donde queda la respuesta.
+ * @return false si fallo el pedido o la respuesta no es valida.
+ */
+static bool Telegram_PedirActualizaciones(long offset, int limite, DynamicJsonDocument& doc)
+{
+    String respuesta;
+    String parametros = "getUpdates?timeout=0&limit=";
+    parametros += limite;
+    parametros += "&offset=";
+    parametros += offset;
+    if (!Telegram_Pedir(parametros, respuesta)) {
+        return false;
+    }
+
+    // Filtro: ArduinoJson descarta todo lo que no figure aca y ahorra memoria
+    StaticJsonDocument<256> filtro;
+    filtro["ok"] = true;
+    JsonObject actualizacion = filtro["result"].createNestedObject();
+    actualizacion["update_id"] = true;
+    JsonObject mensaje = actualizacion.createNestedObject("message");
+    mensaje["chat"]["id"]          = true;
+    mensaje["from"]["first_name"]  = true;
+    mensaje["text"]                = true;
+    mensaje["voice"]["file_id"]    = true;
+    mensaje["audio"]["file_id"]    = true;
+
+    DeserializationError error = deserializeJson(doc, respuesta, DeserializationOption::Filter(filtro));
+    if (error || !doc["ok"]) {
+        Log_Printf("[TELEGRAM] getUpdates invalido: %s\n", error.c_str());
+        return false;
+    }
+    return true;
+}
+
+/** @brief Convertir un valor JSON (texto o numero) a String. */
+static String Telegram_ComoTexto(JsonVariantConst valor)
+{
+    if (valor.isNull()) {
+        return "";
+    }
+    if (valor.is<const char*>()) {
+        return valor.as<const char*>();
+    }
+    String texto;
+    serializeJson(valor, texto);   // numeros, por ejemplo el chat_id
+    return texto;
+}
+
+/** @brief Armar un Telegram_Mensaje a partir del objeto "message" de la API. */
+static Telegram_Mensaje Telegram_Convertir(JsonObjectConst msg)
+{
+    Telegram_Mensaje m;
+    m.chatId    = Telegram_ComoTexto(msg["chat"]["id"]);
+    m.remitente = Telegram_ComoTexto(msg["from"]["first_name"]);
+    m.texto     = Telegram_ComoTexto(msg["text"]);
+    m.archivoId = "";
+    m.tipo      = TELEGRAM_OTRO;
+
+    if (!msg["voice"].isNull()) {
+        m.tipo      = TELEGRAM_VOZ;
+        m.archivoId = Telegram_ComoTexto(msg["voice"]["file_id"]);
+    } else if (!msg["audio"].isNull()) {
+        m.tipo      = TELEGRAM_AUDIO;
+        m.archivoId = Telegram_ComoTexto(msg["audio"]["file_id"]);
+    } else if (m.texto.length() > 0) {
+        m.tipo = TELEGRAM_TEXTO;
+    }
+    return m;
+}
+
+
+// ════════════════════════════════════════════════════════════
+//  FUNCIONES PUBLICAS
+// ════════════════════════════════════════════════════════════
 
 void Telegram_Iniciar(void)
 {
     // HTTPS sin verificacion de certificado (suficiente para prototipo)
     Telegram_Cliente.setInsecure();
 
-    // Descartar mensajes acumulados
-    Telegram_Bot.getUpdates(Telegram_Bot.last_message_received + 1);
+    // Descartar mensajes acumulados: offset=-1 devuelve solo el ultimo,
+    // y pedir desde el siguiente marca todos como leidos.
+    DynamicJsonDocument doc(TELEGRAM_JSON_BYTES);
+    if (Telegram_PedirActualizaciones(-1, 1, doc)) {
+        JsonArrayConst resultado = doc["result"];
+        if (resultado.size() > 0) {
+            Telegram_ProximoUpdate = resultado[0]["update_id"].as<uint32_t>() + 1;
+        }
+    }
 }
 
 void Telegram_EnviarMensaje(const char* texto)
@@ -91,23 +194,20 @@ bool Telegram_EnviarFoto(const uint8_t* datos, size_t largo)
 
 void Telegram_AtenderMensajes(Telegram_Manejador manejador)
 {
-    int n = Telegram_Bot.getUpdates(Telegram_Bot.last_message_received + 1);
-    while (n) {
-        for (int i = 0; i < n; i++) {
-            const telegramMessage& msg = Telegram_Bot.messages[i];
+    DynamicJsonDocument doc(TELEGRAM_JSON_BYTES);
+    if (!Telegram_PedirActualizaciones(Telegram_ProximoUpdate, TELEGRAM_LIMITE, doc)) {
+        return;
+    }
 
-            Telegram_Mensaje mensaje;
-            mensaje.chatId    = msg.chat_id;
-            mensaje.remitente = msg.from_name;
-            mensaje.tipo      = msg.type;
-            mensaje.texto     = msg.text;
-            if (msg.type == "voice" || msg.type == "audio") {
-                mensaje.archivoId = Telegram_ExtraerArchivoId(msg);
-            }
+    for (JsonObjectConst actualizacion : doc["result"].as<JsonArrayConst>()) {
+        // Avanzar antes de atender: si el manejador falla, el mensaje no se repite
+        Telegram_ProximoUpdate = actualizacion["update_id"].as<uint32_t>() + 1;
 
-            manejador(mensaje);
+        JsonObjectConst msg = actualizacion["message"];
+        if (msg.isNull()) {
+            continue;   // mensaje editado, de canal, etc.
         }
-        n = Telegram_Bot.getUpdates(Telegram_Bot.last_message_received + 1);
+        manejador(Telegram_Convertir(msg));
     }
 }
 
@@ -118,26 +218,13 @@ bool Telegram_ChatAutorizado(const Telegram_Mensaje& mensaje)
 
 String Telegram_ObtenerUrlArchivo(const String& archivoId)
 {
-    String url = "https://api.telegram.org/bot";
-    url += BOT_TOKEN;
-    url += "/getFile?file_id=";
-    url += archivoId;
-
-    HTTPClient http;
-    http.begin(Telegram_Cliente, url);
-    int code = http.GET();
-
-    if (code != HTTP_CODE_OK) {
-        Log_Printf("[GETFILE] HTTP error: %d\n", code);
-        http.end();
+    String respuesta;
+    if (!Telegram_Pedir("getFile?file_id=" + archivoId, respuesta)) {
         return "";
     }
 
-    String payload = http.getString();
-    http.end();
-
     DynamicJsonDocument doc(1024);
-    if (deserializeJson(doc, payload) || !doc["ok"]) {
+    if (deserializeJson(doc, respuesta) || !doc["ok"]) {
         Log_Println("[GETFILE] JSON error");
         return "";
     }

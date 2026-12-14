@@ -1,6 +1,8 @@
 /**
  * @file Pines.h
  * @brief Conexionado de la placa ESP32-CAM (AI-Thinker).
+ * @details La microSD integrada no se usa: sus lineas (IO2, IO4, IO12, IO13,
+ *          IO14 e IO15) quedan libres para el pulsador y el bus I2S.
  */
 #pragma once
 
@@ -8,11 +10,13 @@
 // Conectado entre GPIO 13 y GND (INPUT_PULLUP: LOW cuando se presiona)
 #define PIN_BOTON         13
 
-// ---------- DFPlayer Mini (Serial2) ----------
-// TX del ESP32 -> RX del DFPlayer (con divisor de tension 1k/2k)
-// RX del ESP32 <- TX del DFPlayer
-#define DFPLAYER_RX_PIN   14   // ESP32 recibe desde el DFPlayer
-#define DFPLAYER_TX_PIN   15   // ESP32 envia hacia el DFPlayer
+// ---------- Amplificador MAX98357A (I2S) ----------
+// VIN a 5 V, GND a GND; SD y GAIN sin conectar (mono, ganancia de 9 dB).
+// IO2 es pin de arranque: el DIN del MAX98357A es una entrada de alta
+// impedancia, asi que no impide grabar el firmware.
+#define I2S_BCLK_PIN      14   // reloj de bit       -> BCLK
+#define I2S_LRC_PIN       15   // seleccion de canal -> LRC
+#define I2S_DOUT_PIN       2   // datos de audio     -> DIN
 
 // ---------- Camara OV2640 (AI-Thinker) ----------
 #define PWDN_GPIO_NUM     32

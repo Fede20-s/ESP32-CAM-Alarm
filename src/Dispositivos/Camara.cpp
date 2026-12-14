@@ -13,7 +13,9 @@ static camera_fb_t* Camara_Cuadro = nullptr;
 
 bool Camara_Iniciar(void)
 {
-    camera_config_t config;
+    // Inicializada en cero: los campos que no se asignan abajo toman su valor
+    // por defecto en lugar de lo que hubiera en la pila.
+    camera_config_t config = {};
     config.ledc_channel  = LEDC_CHANNEL_0;
     config.ledc_timer    = LEDC_TIMER_0;
     config.pin_d0        = Y2_GPIO_NUM;
@@ -35,14 +37,20 @@ bool Camara_Iniciar(void)
     config.xclk_freq_hz  = 20000000;
     config.pixel_format  = PIXFORMAT_JPEG;
 
+    // GRAB_LATEST: entrega siempre el cuadro mas reciente, no uno capturado
+    // antes de presionar el pulsador y que quedo esperando en la cola.
+    config.grab_mode     = CAMERA_GRAB_LATEST;
+
     if (HAL_Sistema_HayPSRAM()) {
         config.frame_size   = FRAMESIZE_SVGA;
         config.jpeg_quality = 10;
         config.fb_count     = 2;
+        config.fb_location  = CAMERA_FB_IN_PSRAM;
     } else {
         config.frame_size   = FRAMESIZE_VGA;
         config.jpeg_quality = 12;
         config.fb_count     = 1;
+        config.fb_location  = CAMERA_FB_IN_DRAM;   // en cero seria PSRAM
     }
 
     esp_err_t err = HAL_Camara_Iniciar(&config);

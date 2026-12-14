@@ -5,29 +5,32 @@
 #pragma once
 
 // ---------- Consola ----------
-#define CONSOLA_BAUDIOS      115200
-
-// ---------- DFPlayer ----------
-#define DFPLAYER_BAUDIOS     9600
-#define DFPLAYER_VOLUMEN     25    // 0-30
+#define CONSOLA_BAUDIOS        115200
 
 // ---------- Audio ----------
-// El DFPlayer organiza los archivos en carpetas numeradas (/01/, /02/, ...).
-// El audio descargado se guarda en la SD como /01/001.mp3
-#define AUDIO_CARPETA        1
-#define AUDIO_PISTA          1
-#define AUDIO_DIRECTORIO     "/01"
-#define AUDIO_RUTA           "/01/001.mp3"
+// Volumen del amplificador, de 0 (silencio) a 21 (maximo de ESP32-audioI2S)
+#define AUDIO_VOLUMEN          18
+
+// Telegram garantiza que el enlace de descarga de un archivo dura al menos
+// 1 hora. /reproducir solo reintenta el ultimo audio dentro de este margen.
+#define VOZ_VALIDEZ_URL_MS     (55UL * 60UL * 1000UL)
 
 // ---------- WiFi ----------
-#define WIFI_INTENTOS        30    // intentos de 500 ms al arrancar
+#define WIFI_INTENTOS          30    // intentos de 500 ms al arrancar
 
-// ---------- Comportamiento ----------
-// Intervalo de polling a Telegram (ms): no bajar de 1000 para no ser bloqueado
-#define TELEGRAM_POLL_MS     2000
+// ---------- Telegram ----------
+// Intervalo de consulta (ms): no bajar de 1000 para no ser bloqueado
+#define TELEGRAM_POLL_MS       2000
 
+// Maximo de mensajes que se piden en cada consulta a getUpdates
+#define TELEGRAM_LIMITE        5
+
+// Tiempo maximo de espera de cada pedido HTTPS a la API (ms)
+#define TELEGRAM_TIMEOUT_MS    8000
+
+// Memoria para el JSON de getUpdates ya filtrado (bytes)
+#define TELEGRAM_JSON_BYTES    4096
+
+// ---------- Pulsador ----------
 // Tiempo minimo entre fotos (antirrebote del pulsador, ms)
-#define DEBOUNCE_MS          500
-
-// Timeout para la descarga de audio (ms)
-#define DESCARGA_TIMEOUT_MS  15000
+#define DEBOUNCE_MS            500
