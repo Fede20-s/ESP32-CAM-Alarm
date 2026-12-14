@@ -5,7 +5,9 @@ Uso:
     pip install python-docx cairosvg
     python3 scripts/informe.py [salida.docx]
 
-Por defecto escribe docs/Informe_Arquitectura_ESP32_Alarma.docx. Las figuras
+Por defecto escribe Informe_Arquitectura_ESP32_Alarma.docx en la raiz del
+repositorio; .gitignore excluye los .docx porque el informe se guarda en Google
+Drive, no en Git. Las figuras
 salen de docs/diagramas/*.svg (generadas con scripts/diagramas.py), que se
 convierten a PNG en una carpeta temporal para insertarlas en el documento.
 Para cambiar el contenido del informe, editar los textos de este script y
@@ -26,7 +28,7 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
 RAIZ = Path(__file__).resolve().parent.parent
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else RAIZ / "docs" / "Informe_Arquitectura_ESP32_Alarma.docx"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else RAIZ / "Informe_Arquitectura_ESP32_Alarma.docx"
 
 # Figuras: SVG del repositorio convertidos a PNG (Word no inserta SVG sin PNG de respaldo)
 FIG = tempfile.mkdtemp(prefix="informe_fig_")

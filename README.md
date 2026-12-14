@@ -97,17 +97,17 @@ python3 scripts/diagramas.py        # SVG; también PNG si está instalado cairo
 ## Informe técnico
 
 El informe completo (hardware, justificación de componentes, arquitectura, flujos,
-decisiones de diseño y pruebas pendientes) está en
-[`docs/Informe_Arquitectura_ESP32_Alarma.docx`](docs/Informe_Arquitectura_ESP32_Alarma.docx).
-Se genera con sus figuras a partir de `docs/diagramas/`:
+decisiones de diseño y pruebas pendientes) se guarda fuera del repositorio, en Google
+Drive. Se genera en Word, con sus figuras tomadas de `docs/diagramas/`:
 
 ```sh
 pip install python-docx cairosvg
 python3 scripts/informe.py
 ```
 
-Para cambiar el informe se editan los textos de `scripts/informe.py` y se vuelve a
-ejecutar; si cambiaron los diagramas, primero correr `scripts/diagramas.py`.
+El archivo `Informe_Arquitectura_ESP32_Alarma.docx` queda en la raíz y `.gitignore`
+lo excluye. Para cambiar el informe se editan los textos de `scripts/informe.py` y se
+vuelve a ejecutar; si cambiaron los diagramas, primero correr `scripts/diagramas.py`.
 
 ## Convenciones
 
@@ -126,13 +126,11 @@ Cada módulo sigue la convención `Modulo_Funcion()` (por ejemplo `Camara_Captur
 │   ├── HAL/                 HAL_Camara, HAL_GPIO, HAL_WiFi, HAL_Sistema
 │   ├── Configuracion/       Pines.h, Parametros.h
 │   └── Comun/               Log
-├── docs/
-│   ├── diagramas/           bloques, esquemático, capas y flujos (SVG)
-│   └── Informe_Arquitectura_ESP32_Alarma.docx   informe técnico
+├── docs/diagramas/           bloques, esquemático, capas y flujos (SVG)
 ├── scripts/
 │   ├── verificar_capas.py   control de dependencias entre capas
 │   ├── diagramas.py         genera docs/diagramas/
-│   └── informe.py           genera el informe técnico
+│   └── informe.py           genera el informe técnico (.docx, va a Drive)
 └── platformio.ini
 ```
 

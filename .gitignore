@@ -4,3 +4,6 @@
 
 # Credenciales (usar include/config.example.h como plantilla)
 include/config.h
+
+# Informe tecnico: se genera con scripts/informe.py y se guarda en Drive
+*.docx
